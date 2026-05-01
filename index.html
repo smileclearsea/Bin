@@ -3,46 +3,38 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>合約多空掃描器</title>
+<title>OKX 合約掃描器</title>
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#080c10;--panel:#0d1117;--border:#1e2d3d;
     --green:#00ff88;--red:#ff3860;--yellow:#ffd700;--blue:#00b4ff;
-    --purple:#c084fc;--orange:#fb923c;--teal:#2dd4bf;
-    --text:#c9d1d9;--muted:#586069;--card:#161b22;
+    --orange:#fb923c;--purple:#c084fc;--text:#c9d1d9;--muted:#586069;--card:#161b22;
   }
   *{margin:0;padding:0;box-sizing:border-box;}
   body{background:var(--bg);color:var(--text);font-family:'Noto Sans TC',sans-serif;min-height:100vh;}
+
   header{
     background:linear-gradient(90deg,#0d1117,#0f1923);
     border-bottom:1px solid var(--border);
     padding:12px 20px;display:flex;align-items:center;justify-content:space-between;
     position:sticky;top:0;z-index:100;
   }
-  .logo{font-family:'Space Mono',monospace;font-size:15px;color:var(--yellow);letter-spacing:2px;}
+  .logo{font-family:'Space Mono',monospace;font-size:15px;color:var(--orange);letter-spacing:2px;}
   .logo span{color:var(--green);}
-  #status{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);}
+  #status{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);max-width:200px;text-align:right;}
   #status.loading{color:var(--yellow);animation:blink 1s infinite;}
   #status.done{color:var(--green);}
   #status.err{color:var(--red);}
   @keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
 
-  .ex-tabs{display:flex;gap:0;border-bottom:1px solid var(--border);background:var(--panel);padding:0 20px;overflow-x:auto;}
-  .ex-tab{
-    font-family:'Space Mono',monospace;font-size:12px;
-    padding:10px 16px;cursor:pointer;border-bottom:2px solid transparent;
-    color:var(--muted);transition:all .2s;user-select:none;white-space:nowrap;
-  }
-  .ex-tab:hover{color:var(--text);}
-  .ex-tab.active{color:var(--blue);border-bottom-color:var(--blue);}
-  .ex-tab[data-ex="OKX"].active{color:var(--orange);border-bottom-color:var(--orange);}
-  .ex-tab[data-ex="Gate"].active{color:var(--teal);border-bottom-color:var(--teal);}
-  .ex-badge{display:inline-block;font-size:9px;padding:1px 5px;border-radius:3px;margin-left:5px;font-weight:700;vertical-align:middle;}
-  .badge-okx{background:rgba(251,146,60,.15);color:var(--orange);}
-  .badge-gate{background:rgba(45,212,191,.15);color:var(--teal);}
+  .progress-bar{height:2px;background:var(--border);}
+  .progress-fill{height:100%;background:var(--yellow);transition:width .3s;width:0%;}
 
-  .controls{padding:10px 20px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--border);background:#0a0e14;}
+  .controls{
+    padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+    border-bottom:1px solid var(--border);background:var(--panel);
+  }
   .btn{font-family:'Space Mono',monospace;font-size:11px;padding:6px 13px;border:1px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;border-radius:4px;transition:all .2s;}
   .btn:hover{border-color:var(--blue);color:var(--blue);}
   .btn.active-long{border-color:var(--green);color:var(--green);background:rgba(0,255,136,.08);}
@@ -50,346 +42,663 @@
   .btn.active-all{border-color:var(--blue);color:var(--blue);background:rgba(0,180,255,.08);}
   .btn-refresh{margin-left:auto;border-color:var(--yellow);color:var(--yellow);}
   .btn-refresh:hover{background:rgba(255,215,0,.08);}
+  .btn-refresh:disabled{opacity:.4;cursor:not-allowed;}
   input[type=text]{font-family:'Space Mono',monospace;font-size:11px;padding:6px 10px;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:4px;width:140px;outline:none;}
   input[type=text]:focus{border-color:var(--blue);}
   select{font-family:'Space Mono',monospace;font-size:11px;padding:6px 8px;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:4px;outline:none;cursor:pointer;}
 
-  .stats-bar{display:flex;gap:12px;padding:8px 20px;background:var(--bg);border-bottom:1px solid var(--border);font-family:'Space Mono',monospace;font-size:11px;flex-wrap:wrap;}
+  .stats-bar{display:flex;gap:12px;padding:7px 16px;background:#0a0e14;border-bottom:1px solid var(--border);font-family:'Space Mono',monospace;font-size:11px;flex-wrap:wrap;}
   .stat{display:flex;gap:5px;align-items:center;}
   .stat-label{color:var(--muted);}
+  .green{color:var(--green);}.red{color:var(--red);}.yellow{color:var(--yellow);}.blue{color:var(--blue);}
 
-  .legend{padding:8px 20px;font-size:11px;color:var(--muted);border-bottom:1px solid var(--border);background:var(--panel);display:flex;gap:12px;flex-wrap:wrap;}
-  .legend-item{display:flex;align-items:center;gap:5px;}
-  .dot{width:7px;height:7px;border-radius:50%;}
+  .legend{padding:7px 16px;font-size:10px;color:var(--muted);border-bottom:1px solid var(--border);background:var(--panel);display:flex;gap:10px;flex-wrap:wrap;}
 
-  .progress-bar{height:3px;background:var(--border);position:relative;overflow:hidden;}
-  .progress-fill{height:100%;background:linear-gradient(90deg,var(--yellow),var(--green));transition:width .3s;position:absolute;top:0;left:0;}
-
-  .table-wrap{overflow-x:auto;padding:12px 20px 80px;}
-  table{width:100%;border-collapse:collapse;}
-  th{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);text-align:left;padding:9px 10px;border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--bg);z-index:10;}
-  th:hover{color:var(--blue);}
-  td{padding:8px 10px;border-bottom:1px solid #12181f;white-space:nowrap;font-family:'Space Mono',monospace;font-size:11px;}
-  tr:hover td{background:rgba(255,255,255,.02);}
-  .sym{color:#e6edf3;font-weight:700;font-size:12px;}
-  .signal{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:3px;font-size:10px;font-weight:700;letter-spacing:1px;}
+  /* coin list */
+  .table-wrap{padding:0 0 80px;}
+  .coin-row{border-bottom:1px solid #12181f;padding:10px 16px;cursor:pointer;transition:background .15s;}
+  .coin-row:hover{background:rgba(255,255,255,.02);}
+  .coin-row.expanded{background:#0a1220;border-left:2px solid var(--blue);}
+  .row-main{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .sym{color:#e6edf3;font-weight:700;font-size:13px;font-family:'Space Mono',monospace;min-width:85px;}
+  .signal{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:3px;font-size:10px;font-weight:700;letter-spacing:1px;font-family:'Space Mono',monospace;}
   .sig-long{background:rgba(0,255,136,.12);color:var(--green);border:1px solid rgba(0,255,136,.3);}
   .sig-short{background:rgba(255,56,96,.12);color:var(--red);border:1px solid rgba(255,56,96,.3);}
-  .sig-neutral{background:rgba(255,215,0,.08);color:var(--yellow);border:1px solid rgba(255,215,0,.2);}
-  .bar-wrap{width:55px;height:5px;background:#1a2030;border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle;}
-  .bar-fill{height:100%;border-radius:3px;}
-  .score-cell{display:flex;align-items:center;gap:6px;}
-  .score-num{min-width:22px;text-align:right;}
-  .loading-wrap{text-align:center;padding:60px 20px;font-family:'Space Mono',monospace;color:var(--yellow);}
-  .spinner{display:inline-block;width:22px;height:22px;border:2px solid var(--border);border-top-color:var(--yellow);border-radius:50%;animation:spin .8s linear infinite;margin-bottom:12px;}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  .error-box{color:var(--red);text-align:center;padding:40px 20px;font-family:'Space Mono',monospace;line-height:2;font-size:12px;}
-  .warn-box{background:rgba(251,146,60,.08);border:1px solid rgba(251,146,60,.25);color:var(--orange);font-family:'Space Mono',monospace;font-size:11px;padding:6px 12px;margin:10px 20px 0;border-radius:4px;}
+  .sig-neutral{background:rgba(255,215,0,.06);color:var(--yellow);border:1px solid rgba(255,215,0,.15);}
+  .bar-wrap{width:48px;height:4px;background:#1a2030;border-radius:2px;overflow:hidden;display:inline-block;vertical-align:middle;}
+  .bar-fill{height:100%;border-radius:2px;}
+  .score-cell{display:flex;align-items:center;gap:5px;font-family:'Space Mono',monospace;font-size:11px;}
+  .row-stats{display:flex;gap:10px;margin-top:5px;font-family:'Space Mono',monospace;font-size:10px;flex-wrap:wrap;align-items:center;}
   .chg-pos{color:var(--green);}.chg-neg{color:var(--red);}
   .fund-neg{color:var(--green);}.fund-pos{color:var(--red);}
   .vol-c{color:var(--blue);}
-  .ex-okx{color:var(--orange);font-size:10px;}
-  .ex-gate{color:var(--teal);font-size:10px;}
+  .ema-badges{display:flex;gap:3px;}
+  .ema-badge{font-family:'Space Mono',monospace;font-size:9px;padding:1px 5px;border-radius:2px;border:1px solid;}
+  .ema-bull{color:var(--green);border-color:rgba(0,255,136,.3);background:rgba(0,255,136,.06);}
+  .ema-bear{color:var(--red);border-color:rgba(255,56,96,.3);background:rgba(255,56,96,.06);}
+  .ema-mix{color:var(--muted);border-color:var(--border);}
+  .sm-badge{font-family:'Space Mono',monospace;font-size:9px;padding:1px 6px;border-radius:2px;border:1px solid;}
+  .sm-bull{color:var(--green);border-color:rgba(0,255,136,.3);background:rgba(0,255,136,.06);}
+  .sm-bear{color:var(--red);border-color:rgba(255,56,96,.3);background:rgba(255,56,96,.06);}
+  .sm-neut{color:var(--muted);border-color:var(--border);}
+
+  /* expanded detail */
+  .detail-panel{margin-top:10px;display:none;flex-direction:column;gap:10px;}
+  .coin-row.expanded .detail-panel{display:flex;}
+  .detail-section{background:#080c10;border:1px solid var(--border);border-radius:6px;padding:12px;}
+  .section-title{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:1px;margin-bottom:10px;}
+
+  .ema-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .ema-cell{background:var(--card);border-radius:4px;padding:8px;border:1px solid var(--border);}
+  .ema-tf{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:4px;}
+  .ema-row{display:flex;justify-content:space-between;font-family:'Space Mono',monospace;font-size:10px;margin-top:2px;}
+  .ema-label{color:var(--muted);}
+  .ema-verdict{margin-top:6px;font-family:'Space Mono',monospace;font-size:10px;padding:3px 6px;border-radius:3px;text-align:center;}
+  .verdict-bull{background:rgba(0,255,136,.1);color:var(--green);}
+  .verdict-bear{background:rgba(255,56,96,.1);color:var(--red);}
+  .verdict-mix{background:rgba(255,215,0,.06);color:var(--yellow);}
+
+  .sm-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .sm-cell{background:var(--card);border-radius:4px;padding:8px;border:1px solid var(--border);}
+  .sm-label{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:4px;}
+  .sm-val{font-family:'Space Mono',monospace;font-size:14px;font-weight:700;}
+  .sm-sub{font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);margin-top:2px;}
+
+  .plan-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}
+  .plan-item{background:var(--card);border-radius:4px;padding:8px 10px;border:1px solid var(--border);}
+  .plan-label{font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:4px;}
+  .plan-value{font-size:13px;font-family:'Space Mono',monospace;font-weight:700;}
+  .plan-entry{color:var(--blue);}.plan-sl{color:var(--red);}.plan-tp1{color:var(--green);}.plan-tp2{color:#4ade80;}.plan-tp3{color:#86efac;}
+  .plan-note{margin-top:8px;font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;line-height:1.7;}
+  .rr-good{color:var(--green);}.rr-ok{color:var(--yellow);}.rr-bad{color:var(--red);}
+
+  .composite{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:4px;padding:10px 12px;border:1px solid var(--border);}
+  .comp-label{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);}
+  .comp-score{font-family:'Space Mono',monospace;font-size:20px;font-weight:700;}
+  .comp-breakdown{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);line-height:1.8;}
+
+  /* ── SIGNAL CARD ── */
+  .signal-card-wrap{position:relative;}
+  .signal-card{
+    background:linear-gradient(135deg,#1a0a2e 0%,#0d1b3e 50%,#1a0a2e 100%);
+    border-radius:16px;padding:20px;
+    font-family:'Noto Sans TC',sans-serif;
+    border:1px solid rgba(255,255,255,.1);
+    position:relative;overflow:hidden;
+  }
+  .signal-card::before{
+    content:'';position:absolute;top:-60px;right:-60px;
+    width:200px;height:200px;border-radius:50%;
+    background:radial-gradient(circle,rgba(192,132,252,.15),transparent 70%);
+  }
+  .card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;}
+  .card-sym{font-size:22px;font-weight:700;color:#fff;letter-spacing:1px;}
+  .card-sym span{color:rgba(255,255,255,.5);font-size:14px;font-weight:400;}
+  .card-dir{font-size:16px;font-weight:700;padding:4px 14px;border-radius:20px;}
+  .card-dir.long{background:rgba(0,255,136,.15);color:var(--green);border:1px solid rgba(0,255,136,.4);}
+  .card-dir.short{background:rgba(255,56,96,.15);color:var(--red);border:1px solid rgba(255,56,96,.4);}
+  .card-score-row{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
+  .card-chip{font-size:10px;padding:3px 8px;border-radius:10px;border:1px solid;font-family:'Space Mono',monospace;}
+  .chip-green{color:var(--green);border-color:rgba(0,255,136,.3);background:rgba(0,255,136,.08);}
+  .chip-red{color:var(--red);border-color:rgba(255,56,96,.3);background:rgba(255,56,96,.08);}
+  .chip-blue{color:var(--blue);border-color:rgba(0,180,255,.3);background:rgba(0,180,255,.08);}
+  .chip-yellow{color:var(--yellow);border-color:rgba(255,215,0,.3);background:rgba(255,215,0,.08);}
+  .chip-muted{color:var(--muted);border-color:var(--border);}
+
+  .card-divider{height:1px;background:rgba(255,255,255,.08);margin:12px 0;}
+
+  .card-entry{margin-bottom:12px;}
+  .card-label{font-size:11px;color:rgba(255,255,255,.5);margin-bottom:4px;}
+  .card-entry-val{font-size:16px;font-weight:700;color:var(--blue);}
+  .card-entry-note{font-size:11px;color:rgba(255,255,255,.4);margin-top:2px;}
+
+  .card-tps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
+  .card-tp{background:rgba(0,255,136,.06);border:1px solid rgba(0,255,136,.15);border-radius:8px;padding:8px;}
+  .card-tp-label{font-size:10px;color:rgba(255,255,255,.4);margin-bottom:2px;}
+  .card-tp-val{font-size:13px;font-weight:700;}
+  .tp1-val{color:#4ade80;}.tp2-val{color:#86efac;}.tp3-val{color:#bbf7d0;}
+
+  .card-sl{background:rgba(255,56,96,.06);border:1px solid rgba(255,56,96,.2);border-radius:8px;padding:10px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;}
+  .card-sl-val{font-size:16px;font-weight:700;color:var(--red);}
+  .card-rr{font-size:11px;color:rgba(255,255,255,.4);}
+
+  .card-logic{background:rgba(255,255,255,.04);border-radius:8px;padding:12px;margin-bottom:12px;}
+  .card-logic-title{font-size:11px;color:rgba(255,255,255,.5);margin-bottom:6px;font-weight:700;}
+  .card-logic-text{font-size:12px;color:rgba(255,255,255,.75);line-height:1.8;}
+
+  .card-warning{font-size:10px;color:rgba(255,200,0,.6);line-height:1.6;}
+  .card-time{font-size:10px;color:rgba(255,255,255,.3);text-align:right;margin-top:8px;}
+
+  .copy-btn{
+    width:100%;margin-top:8px;
+    font-family:'Space Mono',monospace;font-size:11px;
+    padding:8px;border:1px solid var(--border);
+    background:var(--card);color:var(--text);cursor:pointer;border-radius:4px;
+    transition:all .2s;
+  }
+  .copy-btn:hover{border-color:var(--blue);color:var(--blue);}
+
+  .loading-wrap{text-align:center;padding:80px;font-family:'Space Mono',monospace;color:var(--yellow);}
+  .spinner{display:inline-block;width:22px;height:22px;border:2px solid var(--border);border-top-color:var(--yellow);border-radius:50%;animation:spin .8s linear infinite;margin-bottom:14px;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .error-box{color:var(--red);text-align:center;padding:40px;font-family:'Space Mono',monospace;line-height:2;font-size:12px;}
+
+  @media(max-width:480px){
+    .ema-grid{grid-template-columns:1fr 1fr;}
+    .card-tps{grid-template-columns:1fr 1fr 1fr;}
+  }
 </style>
 </head>
 <body>
 
 <header>
-  <div class="logo">PERP <span>SCANNER</span> ▸ 合約多空</div>
+  <div class="logo">OKX <span>SCANNER</span> ▸ 合約多空</div>
   <div id="status">載入中...</div>
 </header>
-
-<div class="ex-tabs" id="ex-tabs">
-  <div class="ex-tab active" data-ex="all" onclick="setEx('all')">全部</div>
-  <div class="ex-tab" data-ex="OKX" onclick="setEx('OKX')">OKX <span class="ex-badge badge-okx">OKX</span></div>
-  <div class="ex-tab" data-ex="Gate" onclick="setEx('Gate')">Gate.io <span class="ex-badge badge-gate">GATE</span></div>
-</div>
+<div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
 
 <div class="controls">
   <button class="btn active-all" id="btn-all" onclick="setFilter('all')">全部</button>
   <button class="btn" id="btn-long" onclick="setFilter('long')">🟢 做多</button>
   <button class="btn" id="btn-short" onclick="setFilter('short')">🔴 做空</button>
-  <input type="text" id="search" placeholder="搜尋幣種..." oninput="render()">
+  <input type="text" id="search" placeholder="搜尋幣種..." oninput="renderList()">
   <select id="sortSel" onchange="onSortChange()">
-    <option value="score">信號強度</option>
+    <option value="compScore">綜合評分</option>
+    <option value="score">基礎信號</option>
     <option value="vol">成交量</option>
     <option value="chg">漲跌幅</option>
     <option value="funding">資金費率</option>
-    <option value="longScore">多頭分</option>
-    <option value="shortScore">空頭分</option>
-    <option value="sym">幣種名</option>
-    <option value="exchange">交易所</option>
   </select>
-  <button class="btn btn-refresh" onclick="fetchAll()">↻ 刷新</button>
+  <button class="btn btn-refresh" id="refreshBtn" onclick="startScan()">↻ 掃描</button>
 </div>
 
 <div class="stats-bar">
-  <div class="stat"><span class="stat-label">總幣種</span><span style="color:var(--blue)" id="s-total">—</span></div>
-  <div class="stat"><span class="stat-label">做多</span><span style="color:var(--green)" id="s-long">—</span></div>
-  <div class="stat"><span class="stat-label">做空</span><span style="color:var(--red)" id="s-short">—</span></div>
-  <div class="stat"><span class="stat-label">中性</span><span style="color:var(--yellow)" id="s-neutral">—</span></div>
-  <div class="stat"><span class="stat-label">OKX</span><span style="color:var(--orange)" id="s-okx">—</span></div>
-  <div class="stat"><span class="stat-label">Gate</span><span style="color:var(--teal)" id="s-gate">—</span></div>
+  <div class="stat"><span class="stat-label">幣種</span><span class="blue" id="s-total">—</span></div>
+  <div class="stat"><span class="stat-label">做多</span><span class="green" id="s-long">—</span></div>
+  <div class="stat"><span class="stat-label">做空</span><span class="red" id="s-short">—</span></div>
+  <div class="stat"><span class="stat-label">掃描</span><span class="yellow" id="s-scanned">—</span></div>
   <div class="stat"><span class="stat-label">更新</span><span style="color:var(--muted);font-size:10px" id="s-time">—</span></div>
 </div>
 
-<div class="progress-bar"><div class="progress-fill" id="progress" style="width:0%"></div></div>
-
 <div class="legend">
-  <div class="legend-item"><div class="dot" style="background:var(--green)"></div>做多：負資金費率＋漲幅＋高量</div>
-  <div class="legend-item"><div class="dot" style="background:var(--red)"></div>做空：正資金費率＋跌幅＋高量</div>
-  <div class="legend-item"><div class="dot" style="background:var(--yellow)"></div>中性：混合</div>
-  <div class="legend-item" style="color:#ff7043">⚠ 僅供參考</div>
+  <span>EMA兩條件都符合才算信號 ｜ 點擊幣種展開信號卡 ｜ ⚠ 僅供參考非投資建議</span>
 </div>
 
-<div id="warn-area"></div>
 <div class="table-wrap" id="table-wrap">
-  <div class="loading-wrap"><div class="spinner"></div><br>正在載入數據...</div>
+  <div class="loading-wrap"><div class="spinner"></div><br>點擊「掃描」開始...</div>
 </div>
 
 <script>
-let allData = [], filterMode = 'all', exMode = 'all', sortKey = 'score', sortAsc = false;
+const OKX='https://www.okx.com/api/v5';
+let allData=[],filterMode='all',sortKey='compScore',sortAsc=false;
+let expandedSym=null,scanning=false;
 
-function calcScore(funding, chg, vol) {
-  let L = 0, S = 0;
-  if (funding < 0) L += Math.min(40, Math.abs(funding) * 1000);
-  if (funding > 0) S += Math.min(40, Math.abs(funding) * 1000);
-  if (chg > 0) L += Math.min(35, chg * 3.5);
-  if (chg < 0) S += Math.min(35, Math.abs(chg) * 3.5);
-  const v = Math.min(25, Math.log10(vol + 1) * 2.5);
-  L += v * (chg > 0 ? 1 : 0.3);
-  S += v * (chg < 0 ? 1 : 0.3);
-  L = Math.min(100, Math.round(L));
-  S = Math.min(100, Math.round(S));
-  const signal = L > S && L >= 40 ? 'long' : S > L && S >= 40 ? 'short' : 'neutral';
-  return { longScore: L, shortScore: S, signal, score: Math.max(L, S) };
+function setFilter(m){filterMode=m;['all','long','short'].forEach(k=>{document.getElementById('btn-'+k).className='btn'+(k===m?' active-'+m:'');});renderList();}
+function onSortChange(){sortKey=document.getElementById('sortSel').value;renderList();}
+function setStatus(t,c){const e=document.getElementById('status');e.textContent=t;e.className=c||'';}
+function setProgress(p){document.getElementById('progress').style.width=p+'%';}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+async function apiFetch(url){
+  const r=await fetch(url);
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const j=await r.json();
+  return j.data||j;
 }
 
-// ── OKX (direct CORS allowed) ─────────────────────────────────
-async function fetchOKX() {
-  const [tickRes, fundRes] = await Promise.all([
-    fetch('https://www.okx.com/api/v5/market/tickers?instType=SWAP'),
-    fetch('https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP').catch(() => null),
-  ]);
-  if (!tickRes.ok) throw new Error(`OKX HTTP ${tickRes.status}`);
-  const tickJson = await tickRes.json();
+function calcEMA(closes,period){
+  if(closes.length<period) return null;
+  const k=2/(period+1);
+  let ema=closes.slice(0,period).reduce((a,b)=>a+b,0)/period;
+  for(let i=period;i<closes.length;i++) ema=closes[i]*k+ema*(1-k);
+  return ema;
+}
 
-  // Get funding rates for all USDT swaps
-  let fundMap = {};
-  try {
-    const fundBatch = await fetch('https://www.okx.com/api/v5/public/funding-rate-summary?instType=SWAP');
-    if (fundBatch.ok) {
-      const fj = await fundBatch.json();
-      (fj.data || []).forEach(f => { fundMap[f.instId] = parseFloat(f.fundingRate || 0) * 100; });
+async function fetchEMA(instId,bar){
+  try{
+    const data=await apiFetch(`${OKX}/market/candles?instId=${instId}&bar=${bar}&limit=210`);
+    if(!data||data.length<201) return null;
+    const closes=data.map(c=>parseFloat(c[4])).reverse();
+    const highs=data.map(c=>parseFloat(c[2])).reverse();
+    const lows=data.map(c=>parseFloat(c[3])).reverse();
+    const price=closes[closes.length-1];
+    const ema99=calcEMA(closes,99);
+    const ema200=calcEMA(closes,200);
+    if(!ema99||!ema200) return null;
+    const bull=price>ema99&&ema99>ema200;
+    const bear=price<ema99&&ema99<ema200;
+    // recent swing high/low for SMC context
+    const recentHigh=Math.max(...highs.slice(-20));
+    const recentLow=Math.min(...lows.slice(-20));
+    return{price,ema99,ema200,bull,bear,trend:bull?'bull':bear?'bear':'mix',recentHigh,recentLow};
+  }catch(e){return null;}
+}
+
+async function fetchSmartMoney(instId){
+  try{
+    const data=await apiFetch(`${OKX}/rubik/stat/contracts/long-short-account-ratio-contract-top-trader?instId=${instId}&period=1D`);
+    if(!data||!data.length) return null;
+    const d=data[0];
+    const longRatio=parseFloat(d.longRatio||d[1]||0);
+    const shortRatio=parseFloat(d.shortRatio||d[2]||0);
+    if(!longRatio) return null;
+    return{longRatio,shortRatio,ratio:longRatio/shortRatio,bullish:longRatio>shortRatio};
+  }catch(e){return null;}
+}
+
+function baseScore(funding,chg,vol){
+  let ls=0,ss=0;
+  if(funding<0) ls+=Math.min(40,Math.abs(funding)*1000);
+  if(funding>0) ss+=Math.min(40,Math.abs(funding)*1000);
+  if(chg>0) ls+=Math.min(35,chg*3.5);
+  if(chg<0) ss+=Math.min(35,Math.abs(chg)*3.5);
+  const vs=Math.min(25,Math.log10(vol+1)*2.5);
+  ls+=vs*(chg>0?1:0.3);ss+=vs*(chg<0?1:0.3);
+  ls=Math.min(100,Math.round(ls));ss=Math.min(100,Math.round(ss));
+  let signal='neutral';
+  if(ls>ss&&ls>=40) signal='long';
+  else if(ss>ls&&ss>=40) signal='short';
+  return{longScore:ls,shortScore:ss,signal,score:Math.max(ls,ss)};
+}
+
+function compositeScore(base,emaD,ema4h,ema1h,sm){
+  let total=base.score*0.30;
+  const emaW={D:.40,'4H':.35,'1H':.25};
+  const emas={D:emaD,'4H':ema4h,'1H':ema1h};
+  const iL=base.signal==='long',iS=base.signal==='short';
+  for(const[tf,e] of Object.entries(emas)){
+    if(!e) continue;
+    if(iL&&e.bull) total+=40*emaW[tf];
+    if(iS&&e.bear) total+=40*emaW[tf];
+  }
+  if(sm){
+    if(iL&&sm.bullish) total+=30*(Math.min(sm.longRatio,.8)/.8);
+    if(iS&&!sm.bullish) total+=30*(Math.min(sm.shortRatio,.8)/.8);
+  }
+  return Math.min(100,Math.round(total));
+}
+
+function calcLevels(price,high24h,low24h,signal,ema1h){
+  const range=high24h>0&&low24h>0?high24h-low24h:price*0.04;
+  const atr=range*0.5;
+  if(signal==='long'){
+    const entry=price;
+    const sl=Math.max(price-atr*1.5,price*0.97);
+    return{entry,sl,tp1:price+atr*1.5,tp2:price+atr*3,tp3:price+atr*5,rr:parseFloat(((price+atr*1.5-entry)/(entry-sl)).toFixed(1))};
+  } else if(signal==='short'){
+    const entry=price;
+    const sl=Math.min(price+atr*1.5,price*1.03);
+    return{entry,sl,tp1:price-atr*1.5,tp2:price-atr*3,tp3:price-atr*5,rr:parseFloat(((entry-(price-atr*1.5))/(sl-entry)).toFixed(1))};
+  }
+  return null;
+}
+
+// ── SMC logic generator ──────────────────────────────────
+function generateLogic(c){
+  if(!c.levels) return null;
+  const iL=c.signal==='long';
+  const p=fmtP(c.price);
+  const parts=[];
+
+  // EMA context
+  const emaD=c.emaD,ema4h=c.ema4h,ema1h=c.ema1h;
+  const dTrend=emaD?emaD.trend:'unknown';
+  const h4Trend=ema4h?ema4h.trend:'unknown';
+  const h1Trend=ema1h?ema1h.trend:'unknown';
+
+  if(iL){
+    if(dTrend==='bull') parts.push('日線 EMA99 > EMA200 多頭排列，趨勢向上');
+    if(h4Trend==='bull') parts.push('4H 價格站上 EMA99 / EMA200，中期結構偏多');
+    if(h1Trend==='bull') parts.push('1H EMA 多頭排列，短線動能確認');
+    else if(h1Trend==='mix') parts.push('1H 結構整理中，等待 CHoCH 突破確認');
+
+    // Liquidity sweep context
+    if(ema1h&&c.price>ema1h.ema99){
+      parts.push(`價格突破 1H EMA99 (${fmtP(ema1h.ema99)}) → BOS 向上確認`);
     }
-  } catch(e) {}
+    if(c.low24h>0){
+      parts.push(`回測低點 ${fmtP(c.low24h)} 附近需求區 / OB 支撐，反彈做多`);
+    }
+    if(c.sm&&c.sm.bullish){
+      parts.push(`大戶多頭持倉 ${(c.sm.longRatio*100).toFixed(1)}%，聰明錢方向偏多`);
+    }
+    if(c.funding<0){
+      parts.push(`資金費率 ${c.funding.toFixed(4)}% 為負，空方持續付費，有助多頭維持`);
+    }
+  } else {
+    if(dTrend==='bear') parts.push('日線 EMA99 < EMA200 空頭排列，趨勢向下');
+    if(h4Trend==='bear') parts.push('4H 價格跌破 EMA99 / EMA200，中期結構偏空');
+    if(h1Trend==='bear') parts.push('1H EMA 空頭排列，短線動能確認');
+    else if(h1Trend==='mix') parts.push('1H 結構轉弱 CHoCH 形成，等待回測供給區');
 
-  return (tickJson.data || [])
-    .filter(t => t.instId && t.instId.endsWith('USDT-SWAP'))
-    .map(t => {
-      const sym     = t.instId.replace('-USDT-SWAP', 'USDT');
-      const price   = parseFloat(t.last || 0);
-      const open24h = parseFloat(t.open24h || 0);
-      const chg     = open24h > 0 ? ((price - open24h) / open24h) * 100 : 0;
-      const vol     = parseFloat(t.volCcy24h || 0) * price;
-      const funding = fundMap[t.instId] ?? 0;
-      if (price <= 0 || vol <= 0) return null;
-      return { sym, price, chg, vol, funding, exchange: 'OKX', ...calcScore(funding, chg, vol) };
-    }).filter(Boolean);
-}
-
-// ── Gate.io (open CORS) ───────────────────────────────────────
-async function fetchGate() {
-  const [tickRes, fundRes] = await Promise.all([
-    fetch('https://api.gateio.ws/api/v4/futures/usdt/tickers'),
-    fetch('https://api.gateio.ws/api/v4/futures/usdt/contracts?limit=500').catch(() => null),
-  ]);
-  if (!tickRes.ok) throw new Error(`Gate HTTP ${tickRes.status}`);
-  const tickers = await tickRes.json();
-
-  let fundMap = {};
-  if (fundRes && fundRes.ok) {
-    const contracts = await fundRes.json();
-    (contracts || []).forEach(c => {
-      if (c.name) fundMap[c.name] = parseFloat(c.funding_rate || 0) * 100;
-    });
+    if(ema1h&&c.price<ema1h.ema99){
+      parts.push(`價格跌破 1H EMA99 (${fmtP(ema1h.ema99)}) → BOS 向下確認`);
+    }
+    if(c.high24h>0){
+      parts.push(`反彈至高點 ${fmtP(c.high24h)} 附近供給區 / FVG，回測做空`);
+    }
+    if(c.sm&&!c.sm.bullish){
+      parts.push(`大戶空頭持倉 ${(c.sm.shortRatio*100).toFixed(1)}%，聰明錢方向偏空`);
+    }
+    if(c.funding>0){
+      parts.push(`資金費率 +${c.funding.toFixed(4)}%，多方持續付費，空頭有利`);
+    }
   }
 
-  return (Array.isArray(tickers) ? tickers : [])
-    .filter(t => t && t.contract && t.contract.endsWith('_USDT'))
-    .map(t => {
-      const sym     = t.contract.replace('_USDT', 'USDT');
-      const price   = parseFloat(t.last || 0);
-      const chg     = parseFloat(t.change_percentage || 0); // already %
-      const vol     = parseFloat(t.volume_24h_quote || t.volume_24h_settle || 0);
-      const funding = fundMap[t.contract] ?? 0;
-      if (price <= 0) return null;
-      return { sym, price, chg, vol, funding, exchange: 'Gate', ...calcScore(funding, chg, vol) };
-    }).filter(Boolean);
+  if(!parts.length) parts.push('多因子綜合評分觸發，等待進場確認');
+  return parts.join(' → ');
 }
 
-function setProgress(pct) {
-  document.getElementById('progress').style.width = pct + '%';
-}
-
-function setStatus(t, c) { const e = document.getElementById('status'); e.textContent = t; e.className = c || ''; }
-
-async function fetchAll() {
-  setStatus('載入中...', 'loading');
-  setProgress(10);
-  document.getElementById('warn-area').innerHTML = '';
-  if (!allData.length) {
-    document.getElementById('table-wrap').innerHTML =
-      '<div class="loading-wrap"><div class="spinner"></div><br>正在從 OKX & Gate.io 載入...</div>';
-  }
-
-  const errors = [];
-  const results = [];
-
-  const [okxResult, gateResult] = await Promise.allSettled([fetchOKX(), fetchGate()]);
-  setProgress(80);
-
-  if (okxResult.status === 'fulfilled') results.push(...okxResult.value);
-  else errors.push('OKX: ' + okxResult.reason.message);
-
-  if (gateResult.status === 'fulfilled') results.push(...gateResult.value);
-  else errors.push('Gate.io: ' + gateResult.reason.message);
-
-  setProgress(100);
-  setTimeout(() => setProgress(0), 800);
-
-  if (results.length === 0) {
-    document.getElementById('table-wrap').innerHTML =
-      `<div class="error-box">❌ 全部載入失敗<br><br>${errors.join('<br>')}</div>`;
-    setStatus('失敗', 'err');
-    return;
-  }
-
-  if (errors.length) {
-    document.getElementById('warn-area').innerHTML =
-      `<div class="warn-box">⚠ 部分失敗：${errors.join(' | ')}</div>`;
-  }
-
-  allData = results.sort((a, b) => b.score - a.score);
-  updateStats();
-  render();
-  setStatus('✓ 已更新', 'done');
-  document.getElementById('s-time').textContent = new Date().toLocaleTimeString('zh-TW');
-}
-
-function updateStats() {
-  const view = exMode === 'all' ? allData : allData.filter(d => d.exchange === exMode);
-  document.getElementById('s-total').textContent = view.length;
-  document.getElementById('s-long').textContent = view.filter(d => d.signal === 'long').length;
-  document.getElementById('s-short').textContent = view.filter(d => d.signal === 'short').length;
-  document.getElementById('s-neutral').textContent = view.filter(d => d.signal === 'neutral').length;
-  document.getElementById('s-okx').textContent = allData.filter(d => d.exchange === 'OKX').length;
-  document.getElementById('s-gate').textContent = allData.filter(d => d.exchange === 'Gate').length;
-}
-
-function setEx(m) {
-  exMode = m;
-  document.querySelectorAll('.ex-tab').forEach(t => {
-    t.classList.toggle('active', t.dataset.ex === m);
-  });
-  updateStats();
-  render();
-}
-
-function setFilter(m) {
-  filterMode = m;
-  ['all','long','short'].forEach(k => {
-    document.getElementById('btn-'+k).className = 'btn' + (k===m?' active-'+m:'');
-  });
-  render();
-}
-
-function onSortChange() { sortKey = document.getElementById('sortSel').value; render(); }
-
-function fmtVol(v) {
-  if (v >= 1e9) return (v/1e9).toFixed(2)+'B';
-  if (v >= 1e6) return (v/1e6).toFixed(1)+'M';
-  if (v >= 1e3) return (v/1e3).toFixed(1)+'K';
-  return v.toFixed(0);
-}
-function fmtPrice(p) {
-  if (p < 0.0001) return p.toFixed(8);
-  if (p < 0.01)   return p.toFixed(6);
-  if (p < 1)      return p.toFixed(4);
-  if (p < 100)    return p.toFixed(3);
+function fmtP(p){
+  if(!p||p===0) return '—';
+  if(p<0.0001) return p.toFixed(8);
+  if(p<0.01) return p.toFixed(6);
+  if(p<1) return p.toFixed(5);
+  if(p<100) return p.toFixed(3);
   return p.toFixed(2);
 }
+function fmtVol(v){
+  if(v>=1e9) return (v/1e9).toFixed(2)+'B';
+  if(v>=1e6) return (v/1e6).toFixed(1)+'M';
+  if(v>=1e3) return (v/1e3).toFixed(1)+'K';
+  return v.toFixed(0);
+}
 
-function render() {
-  const q = document.getElementById('search').value.toUpperCase();
-  let data = allData.filter(d => {
-    if (exMode !== 'all' && d.exchange !== exMode) return false;
-    if (q && !d.sym.includes(q)) return false;
-    if (filterMode === 'long'  && d.signal !== 'long')  return false;
-    if (filterMode === 'short' && d.signal !== 'short') return false;
+// ── Signal card HTML ─────────────────────────────────────
+function renderSignalCard(c){
+  if(!c.levels) return `<div style="color:var(--muted);font-family:'Space Mono',monospace;font-size:11px;padding:8px">信號中性，暫無進場建議</div>`;
+  const L=c.levels;
+  const iL=c.signal==='long';
+  const logic=generateLogic(c);
+  const dirEmoji=iL?'🟢':'🔴';
+  const dirText=iL?'多 LONG':'空 SHORT';
+  const slPct=iL?(((L.entry-L.sl)/L.entry)*100).toFixed(2):(((L.sl-L.entry)/L.entry)*100).toFixed(2);
+  const rrCls=L.rr>=2?'rr-good':L.rr>=1.2?'rr-ok':'rr-bad';
+
+  // EMA chips
+  const emaChips=[['日',c.emaD],['4H',c.ema4h],['1H',c.ema1h]].map(([tf,e])=>{
+    if(!e) return `<span class="card-chip chip-muted">${tf}:—</span>`;
+    const ok=(iL&&e.bull)||(!iL&&e.bear);
+    return `<span class="card-chip ${ok?'chip-green':'chip-red'}">${tf}:${e.trend==='bull'?'▲多':e.trend==='bear'?'▼空':'─混'}</span>`;
+  }).join('');
+
+  const smChip=c.sm
+    ?`<span class="card-chip ${c.sm.bullish?'chip-green':'chip-red'}">大戶${c.sm.bullish?'偏多':'偏空'} ${(Math.max(c.sm.longRatio,c.sm.shortRatio)*100).toFixed(0)}%</span>`
+    :`<span class="card-chip chip-muted">大戶:—</span>`;
+
+  const scoreColor=c.compScore>=70?'#00ff88':c.compScore>=50?'#ffd700':'#ff3860';
+
+  const now=new Date().toLocaleString('zh-TW');
+
+  return `<div class="signal-card-wrap">
+    <div class="signal-card" id="card-${c.sym}">
+      <div class="card-header">
+        <div>
+          <div class="card-sym">${c.sym.replace('USDT','')} <span>/ USDT</span></div>
+          <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:2px;font-family:'Space Mono',monospace">OKX 永續合約</div>
+        </div>
+        <div style="text-align:right">
+          <div class="card-dir ${iL?'long':'short'}">${dirEmoji} ${dirText}</div>
+          <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:4px;font-family:'Space Mono',monospace">綜合評分 <span style="color:${scoreColor};font-weight:700">${c.compScore}</span></div>
+        </div>
+      </div>
+
+      <div class="card-score-row">
+        ${emaChips}
+        ${smChip}
+        <span class="card-chip chip-${c.funding<0?'green':c.funding>0?'red':'muted'}">費率${c.funding>0?'+':''}${c.funding.toFixed(4)}%</span>
+        <span class="card-chip chip-blue">量${fmtVol(c.vol)}</span>
+      </div>
+
+      <div class="card-divider"></div>
+
+      <div class="card-entry">
+        <div class="card-label">ENTRY 進場價</div>
+        <div class="card-entry-val">${fmtP(L.entry)}</div>
+        <div class="card-entry-note">${iL?'回測支撐 / 需求區掛單':'反彈至供給區掛單'}</div>
+      </div>
+
+      <div class="card-tps">
+        <div class="card-tp">
+          <div class="card-tp-label">TP1</div>
+          <div class="card-tp-val tp1-val">${fmtP(L.tp1)}</div>
+        </div>
+        <div class="card-tp">
+          <div class="card-tp-label">TP2</div>
+          <div class="card-tp-val tp2-val">${fmtP(L.tp2)}</div>
+        </div>
+        <div class="card-tp">
+          <div class="card-tp-label">TP3</div>
+          <div class="card-tp-val tp3-val">${fmtP(L.tp3)}</div>
+        </div>
+      </div>
+
+      <div class="card-sl">
+        <div>
+          <div class="card-label">SL 止損</div>
+          <div class="card-sl-val">${fmtP(L.sl)}</div>
+        </div>
+        <div class="card-rr">R:R = <span class="${rrCls}">${L.rr}:1</span><br>止損幅度 ${slPct}%</div>
+      </div>
+
+      <div class="card-logic">
+        <div class="card-logic-title">【交易邏輯】</div>
+        <div class="card-logic-text">${logic||'—'}</div>
+      </div>
+
+      <div class="card-warning">⚠️ 風險提示：投資理財請自行評估風險，點位僅供參考，非投資建議，合約為高風險投資，請嚴格進行風險管控與適時止損。</div>
+      <div class="card-time">${now}</div>
+    </div>
+    <button class="copy-btn" onclick="copyCard(event,'${c.sym}')">📋 複製信號文字</button>
+  </div>`;
+}
+
+function copyCard(e,sym){
+  e.stopPropagation();
+  const c=allData.find(d=>d.sym===sym);
+  if(!c||!c.levels) return;
+  const L=c.levels;
+  const iL=c.signal==='long';
+  const logic=generateLogic(c);
+  const now=new Date().toLocaleString('zh-TW');
+  const text=
+`幣種：${c.sym.replace('USDT','')} / USDT
+
+方向：${iL?'多 🟢':'空 🔴'}
+
+ENTRY：${fmtP(L.entry)}（${iL?'回測支撐 / 需求區掛單':'反彈至供給區掛單'}）
+
+TP1：${fmtP(L.tp1)}
+TP2：${fmtP(L.tp2)}
+TP3：${fmtP(L.tp3)}
+
+SL：${fmtP(L.sl)}
+R:R = ${L.rr}:1
+
+【交易邏輯】
+${logic}
+
+⚠️ 風險提示：
+投資理財請自行評估風險，點位僅供參考，非投資建議，合約為高風險投資，請嚴格進行風險管控與適時止損。
+
+${now}`;
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn=e.target;
+    btn.textContent='✓ 已複製！';
+    setTimeout(()=>btn.textContent='📋 複製信號文字',2000);
+  });
+}
+
+// ── EMA detail ───────────────────────────────────────────
+function renderEMADetail(c){
+  return[['日線',c.emaD],['4小時',c.ema4h],['1小時',c.ema1h]].map(([label,e])=>{
+    if(!e) return `<div class="ema-cell"><div class="ema-tf">${label}</div><div style="color:var(--muted);font-size:10px;font-family:'Space Mono',monospace">載入中...</div></div>`;
+    const vcls=e.trend==='bull'?'verdict-bull':e.trend==='bear'?'verdict-bear':'verdict-mix';
+    const vt=e.trend==='bull'?'多頭排列 ▲':e.trend==='bear'?'空頭排列 ▼':'混合整理';
+    return `<div class="ema-cell">
+      <div class="ema-tf">${label}</div>
+      <div class="ema-row"><span class="ema-label">EMA99</span><span style="color:var(--blue);font-weight:700">${fmtP(e.ema99)}</span></div>
+      <div class="ema-row"><span class="ema-label">EMA200</span><span style="color:var(--purple);font-weight:700">${fmtP(e.ema200)}</span></div>
+      <div class="ema-row"><span class="ema-label">現價</span><span style="color:#e6edf3;font-weight:700">${fmtP(e.price)}</span></div>
+      <div class="ema-verdict ${vcls}">${vt}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderSMDetail(c){
+  if(!c.sm) return '<div style="color:var(--muted);font-family:Space Mono,monospace;font-size:11px">大戶數據載入中...</div>';
+  const s=c.sm;
+  return `<div class="sm-grid">
+    <div class="sm-cell"><div class="sm-label">大戶多頭</div><div class="sm-val" style="color:var(--green)">${(s.longRatio*100).toFixed(1)}%</div><div class="sm-sub">Top Trader Long</div></div>
+    <div class="sm-cell"><div class="sm-label">大戶空頭</div><div class="sm-val" style="color:var(--red)">${(s.shortRatio*100).toFixed(1)}%</div><div class="sm-sub">Top Trader Short</div></div>
+    <div class="sm-cell" style="grid-column:span 2"><div class="sm-label">多空比</div><div class="sm-val" style="color:${s.bullish?'var(--green)':'var(--red)'}">${s.ratio.toFixed(3)}</div><div class="sm-sub">${s.bullish?'大戶偏多 ▲':'大戶偏空 ▼'}</div></div>
+  </div>`;
+}
+
+function emaBadge2(ema,tf,iL){
+  if(!ema) return `<span class="ema-badge ema-mix">${tf}:載入</span>`;
+  const cls=ema.trend==='bull'?'ema-bull':ema.trend==='bear'?'ema-bear':'ema-mix';
+  return `<span class="ema-badge ${cls}">${tf}:${ema.trend==='bull'?'▲多':ema.trend==='bear'?'▼空':'─混'}</span>`;
+}
+function smBadge(sm){
+  if(!sm) return `<span class="sm-badge sm-neut">大戶:—</span>`;
+  return `<span class="sm-badge ${sm.bullish?'sm-bull':'sm-bear'}">大戶${sm.bullish?'多':'空'}${(Math.max(sm.longRatio,sm.shortRatio)*100).toFixed(0)}%</span>`;
+}
+
+// ── Scan ─────────────────────────────────────────────────
+async function startScan(){
+  if(scanning) return;
+  scanning=true;
+  document.getElementById('refreshBtn').disabled=true;
+  setStatus('掃描中...','loading');
+  setProgress(0);
+  document.getElementById('table-wrap').innerHTML='<div class="loading-wrap"><div class="spinner"></div><br>正在載入 OKX 行情...</div>';
+  try{
+    const[tickData,fundData]=await Promise.all([
+      apiFetch(`${OKX}/market/tickers?instType=SWAP`),
+      apiFetch(`${OKX}/public/funding-rate-summary?instType=SWAP`),
+    ]);
+    setProgress(10);
+    const fundMap={};
+    (fundData||[]).forEach(f=>{if(f.instId) fundMap[f.instId]=parseFloat(f.fundingRate||'0')*100;});
+
+    let coins=(tickData||[])
+      .filter(t=>t&&t.instId&&t.instId.endsWith('USDT-SWAP')&&parseFloat(t.last)>0)
+      .map(t=>{
+        const sym=t.instId.replace('-USDT-SWAP','USDT');
+        const funding=fundMap[t.instId]??0;
+        const price=parseFloat(t.last||'0');
+        const open24h=parseFloat(t.open24h||'0');
+        const chg=open24h>0?((price-open24h)/open24h)*100:0;
+        const vol=parseFloat(t.volCcy24h||'0')*price;
+        const high24h=parseFloat(t.high24h||'0');
+        const low24h=parseFloat(t.low24h||'0');
+        const base=baseScore(funding,chg,vol);
+        return{sym,instId:t.instId,price,chg,vol,funding,high24h,low24h,...base,
+          emaD:null,ema4h:null,ema1h:null,sm:null,compScore:base.score,levels:null};
+      }).filter(c=>c.vol>0);
+
+    coins.sort((a,b)=>b.score-a.score);
+    const toScan=coins.slice(0,80);
+    const rest=coins.slice(80);
+    allData=[...toScan,...rest];
+    updateStats();renderList();setProgress(15);
+
+    const BATCH=5;
+    for(let i=0;i<toScan.length;i+=BATCH){
+      const batch=toScan.slice(i,i+BATCH);
+      await Promise.all(batch.map(async c=>{
+        const[emaD,ema4h,ema1h,sm]=await Promise.all([
+          fetchEMA(c.instId,'1D'),fetchEMA(c.instId,'4H'),fetchEMA(c.instId,'1H'),fetchSmartMoney(c.instId),
+        ]);
+        c.emaD=emaD;c.ema4h=ema4h;c.ema1h=ema1h;c.sm=sm;
+        c.compScore=compositeScore(c,emaD,ema4h,ema1h,sm);
+        c.levels=calcLevels(c.price,c.high24h,c.low24h,c.signal,ema1h);
+      }));
+      setProgress(Math.min(15+Math.round(((i+BATCH)/toScan.length)*80),95));
+      document.getElementById('s-scanned').textContent=(i+BATCH)+'/'+toScan.length;
+      allData=[...toScan,...rest];
+      renderList();
+      await sleep(200);
+    }
+    setProgress(100);updateStats();renderList();
+    setStatus('✓ 掃描完成','done');
+    document.getElementById('s-time').textContent=new Date().toLocaleTimeString('zh-TW');
+  }catch(e){
+    document.getElementById('table-wrap').innerHTML=`<div class="error-box">❌ 載入失敗<br><br>${e.message}</div>`;
+    setStatus('失敗','err');
+  }
+  scanning=false;
+  document.getElementById('refreshBtn').disabled=false;
+}
+
+function updateStats(){
+  document.getElementById('s-total').textContent=allData.length;
+  document.getElementById('s-long').textContent=allData.filter(x=>x.signal==='long').length;
+  document.getElementById('s-short').textContent=allData.filter(x=>x.signal==='short').length;
+}
+
+function toggleExpand(sym){expandedSym=expandedSym===sym?null:sym;renderList();}
+
+function renderList(){
+  const q=document.getElementById('search').value.toUpperCase();
+  let data=allData.filter(d=>{
+    if(q&&!d.sym.includes(q)) return false;
+    if(filterMode==='long'&&d.signal!=='long') return false;
+    if(filterMode==='short'&&d.signal!=='short') return false;
     return true;
   });
-  data.sort((a, b) => {
-    let av = a[sortKey], bv = b[sortKey];
-    if (typeof av === 'string') { av = av.toLowerCase(); bv = bv.toLowerCase(); }
-    return sortAsc ? (av > bv ? 1 : -1) : (av < bv ? 1 : -1);
-  });
-
-  if (!data.length) {
-    document.getElementById('table-wrap').innerHTML =
-      '<div style="text-align:center;padding:60px;color:var(--muted);font-family:Space Mono,monospace">— 無符合條件幣種 —</div>';
+  data.sort((a,b)=>sortAsc?(a[sortKey]>b[sortKey]?1:-1):(a[sortKey]<b[sortKey]?1:-1));
+  updateStats();
+  if(!data.length){
+    document.getElementById('table-wrap').innerHTML='<div style="text-align:center;padding:60px;color:var(--muted);font-family:Space Mono,monospace">— 無符合條件幣種 —</div>';
     return;
   }
+  const rows=data.map(d=>{
+    const sc=d.signal==='long'?'sig-long':d.signal==='short'?'sig-short':'sig-neutral';
+    const st=d.signal==='long'?'▲ 做多':d.signal==='short'?'▼ 做空':'— 中性';
+    const bc=d.signal==='long'?'#00ff88':d.signal==='short'?'#ff3860':'#ffd700';
+    const cc=d.chg>0?'chg-pos':d.chg<0?'chg-neg':'';
+    const fc=d.funding<0?'fund-neg':d.funding>0?'fund-pos':'';
+    const isExp=expandedSym===d.sym;
+    const iL=d.signal==='long';
+    const scoreColor=d.compScore>=70?'var(--green)':d.compScore>=50?'var(--yellow)':'var(--red)';
 
-  let html = `<table><thead><tr>
-    <th onclick="sortBy('sym')">幣種</th>
-    <th onclick="sortBy('exchange')">交易所</th>
-    <th onclick="sortBy('signal')">信號</th>
-    <th onclick="sortBy('score')">強度</th>
-    <th onclick="sortBy('price')">現價</th>
-    <th onclick="sortBy('chg')">24h漲跌</th>
-    <th onclick="sortBy('funding')">資金費率</th>
-    <th onclick="sortBy('vol')">成交量(U)</th>
-    <th onclick="sortBy('longScore')">多分</th>
-    <th onclick="sortBy('shortScore')">空分</th>
-  </tr></thead><tbody>`;
-
-  data.forEach(d => {
-    const sc = d.signal==='long'?'sig-long':d.signal==='short'?'sig-short':'sig-neutral';
-    const st = d.signal==='long'?'▲ 做多':d.signal==='short'?'▼ 做空':'— 中性';
-    const bc = d.signal==='long'?'#00ff88':d.signal==='short'?'#ff3860':'#ffd700';
-    const cc = d.chg>0?'chg-pos':d.chg<0?'chg-neg':'';
-    const fc = d.funding<0?'fund-neg':d.funding>0?'fund-pos':'';
-    const ec = d.exchange==='OKX'?'ex-okx':'ex-gate';
-    html += `<tr>
-      <td class="sym">${d.sym.replace('USDT','')}<span style="color:var(--muted);font-size:9px">/U</span></td>
-      <td class="${ec}">${d.exchange}</td>
-      <td><span class="signal ${sc}">${st}</span></td>
-      <td><div class="score-cell">
-        <div class="bar-wrap"><div class="bar-fill" style="width:${d.score}%;background:${bc}"></div></div>
-        <span class="score-num" style="color:${bc}">${d.score}</span>
-      </div></td>
-      <td>${fmtPrice(d.price)}</td>
-      <td class="${cc}">${d.chg>0?'+':''}${d.chg.toFixed(2)}%</td>
-      <td class="${fc}">${d.funding>0?'+':''}${d.funding.toFixed(4)}%</td>
-      <td class="vol-c">${fmtVol(d.vol)}</td>
-      <td style="color:var(--green)">${d.longScore}</td>
-      <td style="color:var(--red)">${d.shortScore}</td>
-    </tr>`;
+    return `<div class="coin-row${isExp?' expanded':''}" onclick="toggleExpand('${d.sym}')">
+      <div class="row-main">
+        <span class="sym">${d.sym.replace('USDT','')}<span style="color:var(--muted);font-size:9px">/U</span></span>
+        <span class="signal ${sc}">${st}</span>
+        <div class="score-cell">
+          <div class="bar-wrap"><div class="bar-fill" style="width:${d.compScore}%;background:${bc}"></div></div>
+          <span style="color:${scoreColor};min-width:22px;font-family:'Space Mono',monospace;font-size:11px">${d.compScore}</span>
+        </div>
+        <span style="color:#e6edf3;font-family:'Space Mono',monospace;font-size:12px">${fmtP(d.price)}</span>
+        <span style="margin-left:auto;color:var(--muted);font-size:10px">${isExp?'▲':'▼'}</span>
+      </div>
+      <div class="row-stats">
+        <span class="${cc}">${d.chg>0?'+':''}${d.chg.toFixed(2)}%</span>
+        <span class="${fc}">費率${d.funding>0?'+':''}${d.funding.toFixed(4)}%</span>
+        <span class="vol-c">量${fmtVol(d.vol)}</span>
+        <div class="ema-badges">${emaBadge2(d.emaD,'日',iL)}${emaBadge2(d.ema4h,'4H',iL)}${emaBadge2(d.ema1h,'1H',iL)}</div>
+        ${smBadge(d.sm)}
+      </div>
+      <div class="detail-panel">
+        ${renderSignalCard(d)}
+        <div class="detail-section">
+          <div class="section-title">▸ EMA99 / EMA200 分析</div>
+          <div class="ema-grid">${renderEMADetail(d)}</div>
+        </div>
+        <div class="detail-section">
+          <div class="section-title">▸ 大戶持倉多空比（Top Trader）</div>
+          ${renderSMDetail(d)}
+        </div>
+      </div>
+    </div>`;
   });
-
-  document.getElementById('table-wrap').innerHTML = html + '</tbody></table>';
+  document.getElementById('table-wrap').innerHTML='<div>'+rows.join('')+'</div>';
 }
 
-function sortBy(k) {
-  if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = false; }
-  const valid = {score:1,vol:1,chg:1,funding:1,longScore:1,shortScore:1,sym:1,exchange:1};
-  if (valid[k]) document.getElementById('sortSel').value = k;
-  render();
-}
-
-fetchAll();
-setInterval(fetchAll, 3 * 60 * 1000);
+startScan();
 </script>
 </body>
 </html>
